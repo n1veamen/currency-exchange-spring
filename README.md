@@ -1,73 +1,109 @@
 # Currency Exchange
 
-REST-сервис для управления валютами, курсами обмена и расчёта конвертации.
-Проект выполнен в рамках учебного курса Java Backend Learning Course Сергея Жукова.
+REST-сервис для управления валютами и курсами обмена, а также расчёта конвертации. Проект реализован на Spring Boot в рамках учебного курса Java Backend Learning Course Сергея Жукова.
 
-> В репозитории находится реализация Currency Exchange, а указанная в исходной формулировке ссылка ведёт на другой учебный проект — «Табло теннисного матча». README ниже описывает именно код этого репозитория.
+Приложение содержит REST API и встроенный веб-интерфейс для работы с валютами, курсами и конвертацией.
 
 ## Возможности
 
-- просмотр списка валют и одной валюты по коду;
-- добавление валюты;
-- просмотр списка курсов и курса по паре кодов;
-- добавление и изменение курса обмена;
-- конвертация суммы с использованием прямого, обратного или кросс-курса через указанную базовую валюту;
-- обработка ошибок через единый JSON-ответ;
-- логирование запросов и операций приложения.
+- просмотр и добавление валют;
+- просмотр, добавление и изменение курсов обмена;
+- конвертация суммы по прямому, обратному или кросс-курсу;
+- встроенная веб-страница для работы с API;
+- единый формат ответов об ошибках;
+- логирование запросов и операций приложения;
+- запуск в Docker-контейнере.
 
 ## Технологии
 
-- Java 21;
-- Spring Boot 4;
-- Spring Web MVC;
-- Spring Data JPA;
-- Bean Validation;
-- H2 Database;
-- Maven;
-- Lombok;
-- MapStruct;
-- AOP / Spring AOP.
+- Java 21
+- Spring Boot 4
+- Spring Web MVC
+- Spring Data JPA
+- PostgreSQL
+- Bean Validation
+- Maven
+- Lombok
+- MapStruct
+- Docker
 
 ## Требования
 
 - JDK 21;
-- Maven (можно использовать входящий Maven Wrapper).
+- Maven или Maven Wrapper;
+- PostgreSQL;
+- Docker (необязательно, для контейнерного запуска).
 
-## Запуск
+## Конфигурация базы данных
 
-Из корня проекта:
+Настройки подключения находятся в `src/main/resources/application.properties`.
+
+По умолчанию приложение использует:
+
+```text
+URL: jdbc:postgresql://localhost:5432/myshop
+Пользователь: postgres
+Пароль: secret
+Порт сервера: 8080
+```
+
+Их можно переопределить переменными окружения:
+
+| Переменная | Назначение |
+|---|---|
+| `DB_URL` | JDBC URL PostgreSQL |
+| `DB_USERNAME` | имя пользователя БД |
+| `DB_PASSWORD` | пароль БД |
+| `PORT` | порт приложения |
+
+Перед запуском создайте базу данных `myshop` (или укажите другую через `DB_URL`).
+
+Пример запуска PostgreSQL через Docker:
+
+```bash
+docker run --name currency-postgres \
+  -e POSTGRES_DB=myshop \
+  -e POSTGRES_PASSWORD=secret \
+  -p 5432:5432 \
+  -d postgres
+```
+
+## Локальный запуск
+
+Linux/macOS:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Для Windows:
+Windows:
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-Приложение запускается на порту `8080` по умолчанию:
+После запуска приложение доступно по адресу:
 
 ```text
 http://localhost:8080
 ```
 
-H2-консоль доступна по адресу:
+Корневой URL открывает встроенный веб-интерфейс из `src/main/resources/static`.
 
-```text
-http://localhost:8080/h2-console
+## Запуск через Docker
+
+Dockerfile собирает приложение в multi-stage образе:
+
+```bash
+docker build -t currency-exchange-spring .
+docker run --rm -p 8080:8080 \
+  -e DB_URL='jdbc:postgresql://host.docker.internal:5432/myshop' \
+  -e DB_USERNAME=postgres \
+  -e DB_PASSWORD=secret \
+  currency-exchange-spring
 ```
 
-Параметры подключения к встроенной базе берутся из `src/main/resources/application.properties`:
-
-```text
-JDBC URL: jdbc:h2:mem:testdb
-User: sa
-Password:
-```
-
-При перезапуске приложения данные в H2 in-memory базе очищаются.
+Для Linux вместо `host.docker.internal` может потребоваться адрес хоста в Docker-сети или отдельный контейнер PostgreSQL в общей Docker-сети.
 
 ## API
 
@@ -79,7 +115,7 @@ Password:
 | `GET` | `/currencies/{code}` | Валюта по трёхбуквенному коду |
 | `POST` | `/currencies` | Добавить валюту |
 
-Пример создания валюты:
+Пример создания:
 
 ```json
 POST /currencies
@@ -116,7 +152,7 @@ Content-Type: application/json
 }
 ```
 
-Пример изменения курса:
+Пример изменения:
 
 ```json
 PATCH /exchange-rates/USDEUR
@@ -133,37 +169,12 @@ Content-Type: application/json
 GET /exchange?baseCode=USD&targetCode=EUR&bridgeCode=RUB&amount=100
 ```
 
-Параметры:
-
 - `baseCode` — исходная валюта;
 - `targetCode` — целевая валюта;
-- `bridgeCode` — базовая валюта для расчёта кросс-курса;
+- `bridgeCode` — валюта для расчёта кросс-курса;
 - `amount` — положительная сумма.
 
-Сервис сначала ищет прямой или обратный курс для пары исходной и целевой валют.
-Если его нет, пытается рассчитать кросс-курс через `bridgeCode`.
-
-Пример ответа:
-
-```json
-{
-  "baseCurrency": {
-    "id": 1,
-    "code": "USD",
-    "fullName": "United States Dollar",
-    "sign": "$"
-  },
-  "targetCurrency": {
-    "id": 2,
-    "code": "EUR",
-    "fullName": "Euro",
-    "sign": "€"
-  },
-  "rate": 0.92,
-  "amount": 100,
-  "convertedAmount": 92
-}
-```
+Сервис сначала ищет прямой или обратный курс для пары исходной и целевой валют. Если его нет, рассчитывает кросс-курс через указанную базовую валюту.
 
 ## Формат ошибок
 
@@ -174,8 +185,6 @@ GET /exchange?baseCode=USD&targetCode=EUR&bridgeCode=RUB&amount=100
   "message": "Описание ошибки"
 }
 ```
-
-Точные HTTP-коды зависят от обработанного исключения и глобального обработчика ошибок.
 
 ## Структура проекта
 
@@ -190,17 +199,20 @@ src/main/java/com/example/currency_exchange_spring/
 ├── repository/   # репозитории Spring Data JPA
 ├── service/      # бизнес-логика
 └── util/         # вспомогательные утилиты
+
+src/main/resources/static/
+└── встроенный веб-интерфейс (HTML/CSS/JavaScript)
 ```
 
 ## Тесты
 
-Запуск тестов:
+Linux/macOS:
 
 ```bash
 ./mvnw test
 ```
 
-Для Windows:
+Windows:
 
 ```powershell
 .\mvnw.cmd test
@@ -209,4 +221,4 @@ src/main/java/com/example/currency_exchange_spring/
 ## Полезные ссылки
 
 - [Java Backend Learning Course — роадмап Сергея Жукова](https://zhukovsd.github.io/java-backend-learning-course/)
-- [Указанный проект «Табло теннисного матча»](https://zhukovsd.github.io/java-backend-learning-course/projects/tennis-scoreboard/)
+- [Проект «Обмен валют» из курса](https://zhukovsd.github.io/java-backend-learning-course/projects/currency-exchange/)
